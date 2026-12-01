@@ -492,7 +492,7 @@
     <!-- Scripting -->
     <script>
         // ক্যাশ সমস্যা এড়ানোর জন্য
-        console.log("App Version 3.8.4 Loaded");
+        console.log("App Version 3.8.5 Loaded");
 
         function toggleDarkMode() {
             const html = document.documentElement;
@@ -831,31 +831,31 @@
             const provider = new firebase.auth.GoogleAuthProvider();
             provider.setCustomParameters({ prompt: 'select_account' });
 
-            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-            
-            if (isIOS) {
-                auth.signInWithRedirect(provider).catch((error) => {
-                    alert(translations[currentLang].loginFailed + error.message);
-                });
-            } else {
-                auth.signInWithPopup(provider).catch((error) => {
-                    if (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment') {
-                        // v3.8 (R13): the redirect fallback can fail too — report it.
-                        auth.signInWithRedirect(provider).catch((error) => {
-                            alert(translations[currentLang].loginFailed + error.message);
-                        });
-                    } else if (error.code !== 'auth/popup-closed-by-user' && error.code !== 'auth/cancelled-popup-request') {
-                        alert(translations[currentLang].loginFailed + error.message);
-                    }
-                });
-            }
+            // v3.8.5: redirect-first on the web. The popup flow fails in
+            // newer browsers where storage is partitioned / third-party
+            // cookies are blocked — Google's popup then shows a Firebase
+            // handler error ("missing initial state" / invalid action) and
+            // the login never completes, while the old browser (saved
+            // session) keeps working. Redirect keeps the auth state in
+            // this page's own storage, so it works in those browsers too.
+            // (iOS already used redirect for the same reason.) The error
+            // code is shown in the alert so a failure can be identified
+            // exactly from a screenshot.
+            auth.signInWithRedirect(provider).catch((error) => {
+                alert(translations[currentLang].loginFailed + (error.code ? error.code + ' — ' : '') + error.message);
+            });
         }
 
         // Android app (Capacitor): the native plugin handles sign-in, so the
         // web redirect result is skipped here.
+        // v3.8.5: a failed redirect login used to fail SILENTLY (console
+        // only). Show it, with the error code, so the exact cause is visible.
         if (auth && location.protocol !== 'file:' && !window.Capacitor) {
             auth.getRedirectResult().catch((error) => {
-                if (error.code) console.error("Redirect login error:", error);
+                console.error("Redirect login error:", error);
+                if (error && error.code) {
+                    alert(translations[currentLang].loginFailed + error.code + ' — ' + (error.message || ''));
+                }
             });
         }
 
@@ -1633,13 +1633,14 @@
         function shareStatement() {
             currentStatementText = buildStatementText();
             if (!currentStatementText) return;
-            // v3.8: use the system share sheet when available; if it fails or
-            // is cancelled, fall back to the statement modal as before.
-            if (navigator.share) {
-                navigator.share({ title: translations[currentLang].statementTitle, text: currentStatementText }).catch(function() { openStatementModal(); });
-            } else {
-                openStatementModal();
-            }
+            // v3.8.5: the modal comes FIRST — it holds PDF তৈরি করুন, Copy and
+            // .txt Download. The old code opened the system share sheet first
+            // (sharing only the plain text, no PDF anywhere), and the modal
+            // only appeared after cancelling that sheet — so the PDF option
+            // felt hidden behind WhatsApp/Telegram. The share sheet now
+            // appears only AFTER a real PDF is created, from the modal's
+            // PDF button (downloadStatementPDF -> native Share with the file).
+            openStatementModal();
         }
         function copyStatement() {
             if (!currentStatementText) currentStatementText = buildStatementText();
