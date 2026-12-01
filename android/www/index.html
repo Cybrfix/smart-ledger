@@ -119,6 +119,13 @@
         .dark .app-nav-item.active { color:#7dd3fc; background:#082f49; }
         .app-extra-page { animation:v2fade .25s ease both; }
         .settings-action { display:flex; align-items:center; gap:12px; padding:16px; border:1px solid #e2e8f0; border-radius:15px; text-align:left; font-weight:700; background:#f8fafc; color:#334155; }
+        /* Dark-mode on/off switch in Settings (v3.8.3) */
+        .theme-switch { position:relative; display:inline-block; width:52px; height:28px; flex-shrink:0; }
+        .theme-switch input { opacity:0; width:0; height:0; }
+        .theme-switch .slider { position:absolute; cursor:pointer; inset:0; background:#cbd5e1; border-radius:999px; transition:.2s; }
+        .theme-switch .slider:before { content:""; position:absolute; width:22px; height:22px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; box-shadow:0 1px 3px rgba(0,0,0,.3); }
+        .theme-switch input:checked + .slider { background:#0284c7; }
+        .theme-switch input:checked + .slider:before { transform:translateX(24px); }
         .dark .settings-action { background:#0f172a; color:#e2e8f0; border-color:#334155; }
         @media(max-width:640px) {
           body { padding:10px 10px 100px !important; }
@@ -354,7 +361,7 @@
             <div class="settings-group">
                 <h3 class="text-sm font-extrabold mb-3 text-slate-700 dark:text-slate-200">অ্যাপের পছন্দ</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button onclick="toggleDarkMode()" class="settings-action"><span class="text-xl">☾</span><span id="settings-theme-label">ডার্ক / লাইট মোড</span></button>
+                    <div class="settings-action justify-between"><span class="flex items-center gap-3"><span class="text-xl">☾</span><span id="settings-theme-label">ডার্ক মোড</span></span><label class="theme-switch" aria-label="Dark mode"><input type="checkbox" id="settings-theme-toggle" onchange="toggleDarkMode()"><span class="slider"></span></label></div>
                     <div class="settings-action justify-between"><span id="settings-language-label">ভাষা / Language</span><div class="flex gap-1"><button type="button" onclick="switchLanguage('bn')" id="settings-lang-bn" aria-pressed="true" class="px-3 py-1.5 rounded-lg text-xs font-bold">বাংলা</button><button type="button" onclick="switchLanguage('en')" id="settings-lang-en" aria-pressed="false" class="px-3 py-1.5 rounded-lg text-xs font-bold">English</button></div></div>
                 </div>
             </div>
@@ -403,7 +410,6 @@
 
             <div class="flex flex-wrap gap-2 mb-4">
                 <button type="button" onclick="shareStatement()" class="v2-action-btn bg-sky-600 hover:bg-sky-700 text-white shadow-md shadow-sky-200 dark:shadow-sky-900/50"><span id="lbl-share-statement">স্টেটমেন্ট শেয়ার করুন</span></button>
-                <button type="button" onclick="downloadStatementPDF()" class="v2-action-btn bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-200 dark:shadow-emerald-900/50"><span id="lbl-pdf-statement-direct">PDF তৈরি / শেয়ার</span></button>
             </div>
             <form id="addTransactionForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mb-4 bg-sky-50/50 dark:bg-slate-800/30 p-3 sm:p-4 rounded-xl border border-sky-100 dark:border-darkBorder">
                 <input type="hidden" id="editingTransId" value="">
@@ -484,7 +490,7 @@
     <!-- Scripting -->
     <script>
         // ক্যাশ সমস্যা এড়ানোর জন্য
-        console.log("App Version 3.8.2 Loaded");
+        console.log("App Version 3.8.3 Loaded");
 
         function toggleDarkMode() {
             const html = document.documentElement;
@@ -497,6 +503,9 @@
             }
             renderGlobalSummary();
             updateTopThemeIcon();
+            // v3.8.3: keep the Settings on/off switch in sync with the theme.
+            const themeToggle = document.getElementById('settings-theme-toggle');
+            if (themeToggle) themeToggle.checked = html.classList.contains('dark');
         }
 
         function updateTopThemeIcon() {
@@ -511,6 +520,9 @@
         } else {
             document.documentElement.classList.remove('dark');
         }
+        // v3.8.3: Settings on/off switch shows the saved theme on load.
+        const _themeToggle = document.getElementById('settings-theme-toggle');
+        if (_themeToggle) _themeToggle.checked = document.documentElement.classList.contains('dark');
 
         const firebaseConfig = {
             apiKey: "AIzaSyAKJ_eOuRAnRvdJYPVXsVi16DjLxAGchiE",
@@ -678,7 +690,7 @@
             document.getElementById('btn-delete-person').textContent = t.deletePersonBtn;
             document.getElementById('lbl-tx-date').textContent = t.tblDate;
             const themeText = document.getElementById('settings-theme-label');
-            if (themeText) themeText.textContent = lang==='bn' ? 'ডার্ক / লাইট মোড' : 'Dark / Light Mode';
+            if (themeText) themeText.textContent = lang==='bn' ? 'ডার্ক মোড' : 'Dark Mode';
             const loginText = document.querySelector('#settings-login-btn span');
             if (loginText) loginText.textContent = lang==='bn' ? 'Google Sync / লগইন' : 'Google Sync / Login';
             const topLoginText = document.getElementById('top-login-text');
@@ -692,7 +704,7 @@
             const submitBtn = document.getElementById('formSubmitBtn');
             submitBtn.textContent = editingTransIdEl.value ? t.updateTxBtn : t.addTxBtn;
 
-            const _v2map = [['lbl-share-statement', t.shareStatement], ['lbl-chart-title', t.chartTitle], ['lbl-chart-give', t.chartGive], ['lbl-chart-receive', t.chartReceive], ['chartEmpty', t.chartEmpty], ['lbl-statement-title', t.statementTitle], ['lbl-copy-statement', t.copyBtn], ['lbl-download-statement', t.downloadBtn], ['lbl-pdf-statement', t.pdfBtn], ['lbl-pdf-statement-direct', t.pdfBtn], ['lbl-close-statement', t.closeBtn]];
+            const _v2map = [['lbl-share-statement', t.shareStatement], ['lbl-chart-title', t.chartTitle], ['lbl-chart-give', t.chartGive], ['lbl-chart-receive', t.chartReceive], ['chartEmpty', t.chartEmpty], ['lbl-statement-title', t.statementTitle], ['lbl-copy-statement', t.copyBtn], ['lbl-download-statement', t.downloadBtn], ['lbl-pdf-statement', t.pdfBtn], ['lbl-close-statement', t.closeBtn]];
             _v2map.forEach(function(pair){ const el = document.getElementById(pair[0]); if(el) el.textContent = pair[1]; });
 
             // v3.8 (B6): translate the sync modal.
