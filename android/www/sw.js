@@ -1,4 +1,4 @@
-const CACHE_NAME = 'smart-ledger-shell-v38';
+const CACHE_NAME = 'smart-ledger-shell-v384';
 // Android app: same cache name as v3.8 web. The bundled shell now includes
 // the compiled Tailwind CSS, local fonts CSS and the local Firebase SDKs.
 // Font .woff2 files are cached on first use by the fetch handler below.
