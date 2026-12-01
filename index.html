@@ -266,13 +266,9 @@
                 <p class="text-slate-500 dark:text-slate-400 mt-0.5 text-xs" id="app-subtitle">ব্যক্তিভিত্তিক খাতা ও সহজ লেনদেন ট্র্যাকার</p>
             </div>
 
-            <!-- Header actions: keep the workspace clean; account and preferences live in Settings -->
-            <div class="flex items-center justify-end gap-2 flex-wrap">
-                <button id="pwaInstallBtn" onclick="installPWA()" class="hidden items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
-                    <span>Install App</span>
-                </button>
-            </div>
+            <!-- v3.8.6: in-app "Install App" button removed (user request) —
+                 Chrome's own address-bar install is enough. The manifest is
+                 kept, so installing from the browser still works. -->
         </header>
 
         <div id="sync-banner" class="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/50 text-amber-800 dark:text-amber-200 px-3 py-2 rounded-xl text-xs mb-4 flex items-center justify-between shadow-sm transition-colors">
@@ -492,7 +488,7 @@
     <!-- Scripting -->
     <script>
         // ক্যাশ সমস্যা এড়ানোর জন্য
-        console.log("App Version 3.8.5 Loaded");
+        console.log("App Version 3.8.6 Loaded");
 
         function toggleDarkMode() {
             const html = document.documentElement;
@@ -831,25 +827,39 @@
             const provider = new firebase.auth.GoogleAuthProvider();
             provider.setCustomParameters({ prompt: 'select_account' });
 
-            // v3.8.5: redirect-first on the web. The popup flow fails in
-            // newer browsers where storage is partitioned / third-party
-            // cookies are blocked — Google's popup then shows a Firebase
-            // handler error ("missing initial state" / invalid action) and
-            // the login never completes, while the old browser (saved
-            // session) keeps working. Redirect keeps the auth state in
-            // this page's own storage, so it works in those browsers too.
-            // (iOS already used redirect for the same reason.) The error
-            // code is shown in the alert so a failure can be identified
-            // exactly from a screenshot.
-            auth.signInWithRedirect(provider).catch((error) => {
+            // v3.8.6: popup-first on the web again. v3.8.5's redirect-first
+            // flow fails SILENTLY in this user's browsers: Google sign-in
+            // and consent both succeed, but the app never picks the session
+            // up. Root cause, verified against the bundled Firebase SDK
+            // (10.8.0): redirect depends on a "pendingRedirect" flag in
+            // sessionStorage that must survive the round trip to Google and
+            // back — in his browsers it does not (new tab / partitioned
+            // storage), so getRedirectResult() resolves with no user and no
+            // error. The popup flow does not depend on that flag: the popup
+            // window itself carries the result back to this page. The
+            // popup's earlier "missing initial state" failure was the API
+            // key referrer block (fixed 2026-12-02 in Cloud Console), not
+            // the popup itself. If the popup is blocked or unsupported,
+            // fall back to redirect; if the user closes the popup, stay
+            // put silently. Other errors show the code in the alert.
+            auth.signInWithPopup(provider).catch((error) => {
+                if (error && (error.code === 'auth/popup-blocked' || error.code === 'auth/operation-not-supported-in-this-environment')) {
+                    auth.signInWithRedirect(provider).catch((redirectError) => {
+                        alert(translations[currentLang].loginFailed + (redirectError.code ? redirectError.code + ' — ' : '') + redirectError.message);
+                    });
+                    return;
+                }
+                if (error && (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request')) return; // user backed out — stay offline, silently.
+                console.error('Google sign-in failed:', error);
                 alert(translations[currentLang].loginFailed + (error.code ? error.code + ' — ' : '') + error.message);
             });
         }
 
         // Android app (Capacitor): the native plugin handles sign-in, so the
         // web redirect result is skipped here.
-        // v3.8.5: a failed redirect login used to fail SILENTLY (console
-        // only). Show it, with the error code, so the exact cause is visible.
+        // v3.8.6: covers the redirect fallback (popup blocked/unsupported).
+        // A failed redirect login used to fail SILENTLY (console only).
+        // Show it, with the error code, so the exact cause is visible.
         if (auth && location.protocol !== 'file:' && !window.Capacitor) {
             auth.getRedirectResult().catch((error) => {
                 console.error("Redirect login error:", error);
@@ -1837,6 +1847,13 @@
             const loggedIn = !!currentUser;
             settingsLogin.classList.toggle('hidden', loggedIn);
             settingsProfile.classList.toggle('hidden', !loggedIn);
+            // v3.8.6: the 'hidden' class alone does NOT hide these two rows —
+            // .settings-action sets display:flex in the <style> block that
+            // loads AFTER tailwind.css, so it beats Tailwind's .hidden and
+            // the logout row stayed visible while logged out (and the login
+            // row while logged in). Inline display wins over both.
+            settingsLogin.style.display = loggedIn ? 'none' : '';
+            settingsProfile.style.display = loggedIn ? '' : 'none';
             if (settingsName) settingsName.textContent = loggedIn ? (currentUser.displayName || currentUser.email || 'Google Account') : 'Google Account';
             const topLogin = document.getElementById('top-login-btn');
             const topProfile = document.getElementById('top-user-profile');
@@ -1872,26 +1889,9 @@
         if (location.protocol === 'file:') { const fn = document.getElementById('file-notice'); if (fn) fn.classList.remove('hidden'); }
         showAppPage('dashboard');
 
-        let deferredPrompt;
-        const pwaInstallBtn = document.getElementById('pwaInstallBtn');
-
-        window.addEventListener('beforeinstallprompt', (e) => {
-            deferredPrompt = e;
-            pwaInstallBtn.classList.remove('hidden');
-            pwaInstallBtn.classList.add('flex');
-        });
-
-        function installPWA() {
-            if (deferredPrompt) {
-                deferredPrompt.prompt();
-                deferredPrompt.userChoice.then((choiceResult) => {
-                    if (choiceResult.outcome === 'accepted') {
-                        pwaInstallBtn.classList.add('hidden');
-                    }
-                    deferredPrompt = null;
-                });
-            }
-        }
+        // v3.8.6: the in-app "Install App" button was removed (user request
+        // 2026-12-02) — Chrome's own address-bar install is enough. The
+        // manifest is kept, so installing from the browser still works.
 
         // Service workers require localhost or HTTPS; file:// mode is not supported.
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
