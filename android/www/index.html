@@ -27,6 +27,8 @@
     <script src="js/firebase-app-compat.js"></script>
     <script src="js/firebase-auth-compat.js"></script>
     <script src="js/firebase-firestore-compat.js"></script>
+    <script src="js/html2canvas.min.js"></script>
+    <script src="js/jspdf.umd.min.js"></script>
 
     <!-- Tailwind is compiled locally now (tailwind.css, built from
          tailwind.config.js with the same darkMode 'class' config) — the
@@ -422,7 +424,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" id="lbl-tx-amount">টাকার পরিমাণ (৳)</label>
-                    <input type="number" id="transAmount" required min="1" placeholder="০.০০" class="w-full px-3 py-2 border border-sky-100 dark:border-darkBorder rounded-xl text-sm focus:outline-none focus:border-sky-500 bg-white dark:bg-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500">
+                    <input type="text" inputmode="decimal" id="transAmount" required placeholder="০.০০" oninput="sanitizeAmountInput(this)" class="w-full px-3 py-2 border border-sky-100 dark:border-darkBorder rounded-xl text-sm focus:outline-none focus:border-sky-500 bg-white dark:bg-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-500">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1" id="lbl-tx-date">তারিখ</label>
@@ -490,7 +492,7 @@
     <!-- Scripting -->
     <script>
         // ক্যাশ সমস্যা এড়ানোর জন্য
-        console.log("App Version 3.8.3 Loaded");
+        console.log("App Version 3.8.4 Loaded");
 
         function toggleDarkMode() {
             const html = document.documentElement;
@@ -1657,9 +1659,101 @@
             a.download = 'statement-' + safeFileName(person ? person.name : '') + '.txt';
             document.body.appendChild(a); a.click(); a.remove();
         }
+        // v3.8.4: <input type="number"> accepts the letter "e" (scientific
+        // notation), so a stray "e" could get stuck in the amount field and
+        // the form would then refuse to save. The field is now a text field
+        // with a decimal keypad; only digits (incl. Bengali digits, converted)
+        // and one decimal point are kept.
+        function sanitizeAmountInput(el) {
+            if (!el) return;
+            const bnDigits = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
+            el.value = String(el.value || '').replace(/[০-৯]/g, function(d){ return bnDigits[d]; }).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+        }
+        // v3.8.4: build a real PDF file for the statement (see the note in
+        // downloadStatementPDF). Renders the statement to an image with
+        // html2canvas, packs it into a multi-page A4 PDF with jsPDF, then
+        // shares the file on the phone (Filesystem + Share plugins) or
+        // downloads it on the web.
+        async function buildAndShareStatementPdf(person) {
+            const bn = currentLang === 'bn';
+            const pdfFailed = function() { alert(bn ? 'PDF তৈরি করা যায়নি। এর বদলে .txt ডাউনলোড বোতামটি ব্যবহার করুন।' : 'Could not create the PDF. Please use the .txt download button instead.'); };
+            try {
+                const esc = function(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function(ch){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]); }); };
+                const gave = person.transactions.reduce(function(sum, tx){ return sum + (tx.type === 'give' ? Number(tx.amount) : 0); }, 0);
+                const received = person.transactions.reduce(function(sum, tx){ return sum + (tx.type === 'receive' ? Number(tx.amount) : 0); }, 0);
+                const balance = getPersonBalance(person);
+                const status = balance > 0 ? (bn ? 'পাওনা' : 'Receivable') : (balance < 0 ? (bn ? 'দেনা' : 'Payable') : (bn ? 'হিসাব সমান' : 'Settled'));
+                const ordered = person.transactions.slice().reverse();
+                const money = function(n){ return '৳ ' + Number(n || 0).toLocaleString(bn ? 'bn-BD' : 'en-IN', {maximumFractionDigits:2}); };
+                const rows = ordered.map(function(tx, index){
+                    const isGive = tx.type === 'give';
+                    return '<tr><td>' + (index + 1) + '</td><td>' + esc(formatDateForDisplay(tx.date)) + '</td><td>' + esc(tx.note || (isGive ? (bn?'দিলাম':'Gave') : (bn?'পেলাম':'Received'))) + '</td><td><span class="kind ' + (isGive?'out':'in') + '">' + (isGive ? (bn?'দিলাম':'Gave') : (bn?'পেলাম':'Received')) + '</span></td><td class="amount">' + money(tx.amount) + '</td></tr>';
+                }).join('');
+                const title = bn ? 'হিসাবের বিবরণী' : 'Account Statement';
+                const fileName = 'statement-' + safeFileName(person.name) + '.pdf';
+                const sheetCss = '.sl-sheet{max-width:780px;margin:0 auto;color:#172033;font-family:"Noto Sans Bengali","Nirmala UI","SolaimanLipi",Arial,sans-serif;font-size:12px;line-height:1.55;background:#fff}.sl-top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #1769aa;padding-bottom:16px;margin-bottom:18px}.sl-brand{font-size:12px;color:#64748b;font-weight:700;letter-spacing:.08em}.sl-title{font-size:25px;font-weight:800;margin:5px 0 0;color:#12304a}.sl-date{color:#64748b;text-align:right}.sl-person{background:#f1f6fb;border:1px solid #dce8f3;border-radius:12px;padding:14px 16px;margin-bottom:16px}.sl-person strong{font-size:17px}.sl-muted{color:#64748b}.sl-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 20px}.sl-metric{border:1px solid #e2e8f0;border-radius:11px;padding:12px}.sl-metric span{display:block;color:#64748b;font-size:11px;margin-bottom:5px}.sl-metric b{font-size:17px}.sl-green{color:#16834a}.sl-red{color:#c24141}.sl-blue{color:#1769aa}.sl-sheet table{width:100%;border-collapse:collapse;margin-top:8px}.sl-sheet th,.sl-sheet td{padding:9px 8px;border-bottom:1px solid #e5eaf0;text-align:left;vertical-align:top}.sl-sheet th{font-size:11px;color:#475569;background:#edf4fa}.sl-sheet td.amount{text-align:right;white-space:nowrap;font-weight:700}.sl-kind{font-size:10px;font-weight:700;padding:3px 7px;border-radius:20px}.sl-kind.out{background:#fff0f0;color:#b42318}.sl-kind.in{background:#eaf8ef;color:#167344}.sl-section{font-weight:800;margin-top:20px;color:#12304a}.sl-foot{border-top:1px solid #e2e8f0;margin-top:28px;padding-top:10px;color:#64748b;font-size:10px;display:flex;justify-content:space-between}.sl-empty{text-align:center;padding:25px;color:#64748b}';
+                const sheetBody = '<main class="sl-sheet"><header class="sl-top"><div><div class="sl-brand">SMART LEDGER</div><h1 class="sl-title">' + esc(title) + '</h1></div><div class="sl-date">' + esc(bn ? 'প্রস্তুতের তারিখ' : 'Statement date') + '<br><b>' + esc(formatDateForDisplay(getDefaultDate())) + '</b></div></header><section class="sl-person"><div class="sl-muted">' + esc(bn ? 'নাম' : 'Name') + '</div><strong>' + esc(person.name) + '</strong>' + (person.phone ? '<div class="sl-muted">' + esc(bn ? 'মোবাইল' : 'Phone') + ': ' + esc(person.phone) + '</div>' : '') + '</section><section class="sl-summary"><div class="sl-metric"><span>' + esc(bn ? 'মোট দিয়েছেন' : 'Total given') + '</span><b class="sl-red">' + money(gave) + '</b></div><div class="sl-metric"><span>' + esc(bn ? 'মোট পেয়েছেন' : 'Total received') + '</span><b class="sl-green">' + money(received) + '</b></div><div class="sl-metric"><span>' + esc(bn ? 'বর্তমান ব্যালেন্স' : 'Current balance') + ' · ' + esc(status) + '</span><b class="sl-blue">' + money(Math.abs(balance)) + '</b></div></section><div class="sl-section">' + esc(bn ? 'লেনদেনের তালিকা' : 'Transaction history') + '</div>' + (ordered.length ? '<table><thead><tr><th>#</th><th>' + (bn ? 'তারিখ' : 'Date') + '</th><th>' + (bn ? 'বিবরণ' : 'Description') + '</th><th>' + (bn ? 'ধরণ' : 'Type') + '</th><th style="text-align:right">' + (bn ? 'পরিমাণ' : 'Amount') + '</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<div class="sl-empty">' + esc(bn ? 'কোনো লেনদেন পাওয়া যায়নি।' : 'No transactions found.') + '</div>') + '<footer class="sl-foot"><span>' + esc(bn ? 'এই বিবরণী ব্যক্তিগত হিসাবের রেকর্ড হিসেবে প্রস্তুত করা হয়েছে।' : 'Prepared as a record of personal transactions.') + '</span><span>SMART LEDGER</span></footer></main>';
+                const host = document.createElement('div');
+                host.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;';
+                host.innerHTML = '<style>' + sheetCss + '</style>' + sheetBody;
+                document.body.appendChild(host);
+                try {
+                    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) {} }
+                    const canvas = await html2canvas(host, { scale: 2, backgroundColor: '#ffffff' });
+                    const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+                    const margin = 10, pageW = 210, pageH = 297;
+                    const imgW = pageW - margin * 2;
+                    const pxPerMm = canvas.width / imgW;
+                    const pageHpx = Math.floor((pageH - margin * 2) * pxPerMm);
+                    let y = 0, first = true;
+                    while (y < canvas.height) {
+                        const h = Math.min(pageHpx, canvas.height - y);
+                        const pageCanvas = document.createElement('canvas');
+                        pageCanvas.width = canvas.width; pageCanvas.height = h;
+                        pageCanvas.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+                        if (!first) pdf.addPage();
+                        pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, h / pxPerMm);
+                        first = false; y += h;
+                    }
+                    const blob = pdf.output('blob');
+                    const isNative = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+                    const plugins = isNative && window.Capacitor.Plugins ? window.Capacitor.Plugins : null;
+                    if (plugins && plugins.Filesystem && plugins.Share) {
+                        const dataUrl = await new Promise(function(resolve, reject) {
+                            const reader = new FileReader();
+                            reader.onloadend = function() { resolve(String(reader.result)); };
+                            reader.onerror = reject;
+                            reader.readAsDataURL(blob);
+                        });
+                        const saved = await plugins.Filesystem.writeFile({ path: fileName, data: dataUrl.split(',')[1], directory: 'CACHE' });
+                        await plugins.Share.share({ title: title + ' - ' + person.name, files: [saved.uri], dialogTitle: bn ? 'PDF শেয়ার করুন' : 'Share PDF' });
+                    } else {
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url; a.download = fileName;
+                        document.body.appendChild(a); a.click(); a.remove();
+                        setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+                    }
+                } finally {
+                    host.remove();
+                }
+            } catch (e) {
+                console.warn('PDF creation failed:', e);
+                pdfFailed();
+            }
+        }
         function downloadStatementPDF() {
             const person = ledgerData.persons.find(function(p){ return p.id === activePersonId; });
             if (!person) return;
+            // v3.8.4: window.print() does nothing inside the Android app's
+            // WebView, so the old print flow silently produced no PDF at all.
+            // Build a real PDF file with html2canvas + jsPDF instead (shared
+            // from the phone, downloaded on the web). The iframe+print flow
+            // below stays only as a fallback when the libraries are missing.
+            if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) {
+                buildAndShareStatementPdf(person);
+                return;
+            }
             // v3.5: print on the SAME tab via a hidden iframe - no new tab, no pop-up permission needed.
             let printFrame = document.getElementById('pdfPrintFrame');
             if (!printFrame) {
