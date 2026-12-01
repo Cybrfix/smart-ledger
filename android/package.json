@@ -1,6 +1,6 @@
 {
   "name": "smart-ledger-android",
-  "version": "3.8.4",
+  "version": "3.8.5",
   "description": "Smart Ledger — Android app (Capacitor wrapper around the v3.8 web app). Offline-first, optional Google login with Merge sync.",
   "main": "index.js",
   "scripts": {
