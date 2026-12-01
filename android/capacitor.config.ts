@@ -13,6 +13,13 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
   },
+  plugins: {
+    FirebaseAuthentication: {
+      // REQUIRED: without this the native Google handler is never created
+      // and signInWithGoogle() crashes with a NullPointerException.
+      providers: ['google.com'],
+    },
+  },
 };
 
 export default config;

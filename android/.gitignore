@@ -3,20 +3,23 @@ node_modules/
 npm-debug.log*
 
 # Android build outputs / local config
-app/build/
+android/app/build/
 build/
 .gradle/
 local.properties
 *.iml
-app/*.iml
+android/app/*.iml
 *.jks
 *.keystore
 
 # Firebase Android config — NEVER commit this. It is supplied in CI by the
 # GOOGLE_SERVICES_JSON repo secret, or placed here by hand on your own PC.
-app/google-services.json
+android/app/google-services.json
 
 # macOS / editors
 .DS_Store
 .idea/
 *.swp
+
+# Fixed debug keystore — committed on purpose (debug key only).
+!android/app/debug.keystore

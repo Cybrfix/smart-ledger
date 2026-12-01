@@ -44,7 +44,9 @@
 5. `npx cap open android` → Android Studio opens → press **Run ▶** (or build the APK: Build → Build App Bundle(s) / APK(s)).
 6. The first run works offline. Tap Gmail login to test the Merge flow.
 
-> **SHA-1 note:** for a *release* build later, Firebase needs the SHA-1 fingerprint of your signing key (Firebase console → Android app → Add fingerprint). For the first debug test you can skip this — Google sign-in in a debug build normally works without it, and if Firebase ever rejects the sign-in, the SHA-1 from Android Studio (Gradle → `signingReport`) is the fix.
+> **SHA-1 REQUIRED (v3.8.2+):** Google sign-in will fail with `DEVELOPER_ERROR` (ApiException 10) until this fingerprint is registered. Firebase console → Project settings → Your apps → Android app `com.cybrfix.smartledger` → **Add fingerprint** → paste this SHA-1:
+> `63:CE:95:13:6A:EF:57:C3:9C:19:C0:E5:34:5F:56:2E:7B:BC:79:D3`
+> The debug APK is always signed with the fixed `android/app/debug.keystore` committed in this repo, so this SHA-1 never changes — register it once and it keeps working for every future debug build. (For a *release* build later, register the release key's SHA-1 the same way.)
 
 ## Setup B — no Android Studio: get the APK from GitHub Actions
 
