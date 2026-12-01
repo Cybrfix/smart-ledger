@@ -1,0 +1,97 @@
+# Smart Ledger — Android APK build (debug, sideload only)
+#
+# Monorepo layout: the Capacitor Android project lives in android/ at the
+# repo root (the web app stays at the repo root for GitHub Pages).
+# This workflow builds a DEBUG APK from android/ and:
+#  - uploads it as a workflow artifact on every run, and
+#  - attaches it to a GitHub Release when the run was triggered by a v* tag.
+#
+# The APK is UNSIGNED (debug). It installs by sideloading only — it is NOT
+# a Play Store release build. Release signing with a keystore is a later,
+# user-side step (see android/README-ANDROID.md).
+#
+# REQUIRED repo secret: GOOGLE_SERVICES_JSON
+#   = base64 of the google-services.json file downloaded from the Firebase
+#     console for the Android app com.cybrfix.smartledger.
+#   Without it the job fails on purpose — the native Google sign-in needs it.
+
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to create a Release on tag pushes
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: android/package-lock.json
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: android
+
+      - name: Rebuild Tailwind CSS (so a stale www/tailwind.css can never ship)
+        run: npm run build:css
+        working-directory: android
+
+      - name: Add google-services.json from repo secret
+        working-directory: android
+        run: |
+          if [ -z "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
+            echo "::error::Repo secret GOOGLE_SERVICES_JSON is missing. In the Firebase console, add the Android app com.cybrfix.smartledger, download google-services.json, then save it as a repo secret with: base64 -w0 google-services.json (and paste the output as the secret value)."
+            exit 1
+          fi
+          echo "${{ secrets.GOOGLE_SERVICES_JSON }}" | base64 -d > android/app/google-services.json
+          test -s android/app/google-services.json || (echo "::error::GOOGLE_SERVICES_JSON did not decode to a non-empty file. Make sure the secret is the base64 of google-services.json." && exit 1)
+
+      - name: Sync Capacitor web assets into the Android project
+        run: npx cap sync android
+        working-directory: android
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+        working-directory: android/android
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: smart-ledger-debug-apk
+          path: android/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Attach APK to GitHub Release (tag pushes only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: android/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Smart Ledger Android ${{ github.ref_name }} (debug APK)
+          body: |
+            Debug APK for Smart Ledger Android ${{ github.ref_name }}.
+            Sideload only — install the APK on your phone and allow "Install unknown apps" once when asked.
+            This is NOT a Play Store build. First run works fully offline; tap Gmail login when you want cloud sync (Merge).

@@ -54,3 +54,15 @@ Developed with ❤️ by Cybrfix
 
 
    
+
+---
+
+## 📁 Repository layout (monorepo) / রিপোজিটরির গঠন
+
+Everything for Smart Ledger lives in this one repository — web, Android, and (later) more platforms:
+
+- **Repo root** — the web app (`index.html` etc.), served by GitHub Pages at https://cybrfix.github.io/smart-ledger/
+- **`android/`** — the Android app (Capacitor, v3.8.1): same ledger, fully offline-first, optional Gmail login with cloud sync. See `android/README-ANDROID.md`.
+- **`ios/` / `desktop/`** — reserved for the future; no iOS or desktop app exists yet.
+
+**APK build:** push a tag like `v3.8.1` → GitHub Actions builds the debug APK → it appears under Releases. The build needs the repo secret `GOOGLE_SERVICES_JSON` (base64 of the Firebase `google-services.json` for `com.cybrfix.smartledger`).

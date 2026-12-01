@@ -1,0 +1,27 @@
+{
+  "name": "smart-ledger-android",
+  "version": "3.8.1",
+  "description": "Smart Ledger — Android app (Capacitor wrapper around the v3.8 web app). Offline-first, optional Google login with Merge sync.",
+  "main": "index.js",
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i tailwind.input.css -o www/tailwind.css --minify",
+    "sync": "npx cap sync android",
+    "open:android": "npx cap open android"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor-firebase/authentication": "7.5.0",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/cli": "7.6.11",
+    "@capacitor/core": "7.6.11"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
