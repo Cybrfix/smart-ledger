@@ -488,7 +488,7 @@
     <!-- Scripting -->
     <script>
         // ক্যাশ সমস্যা এড়ানোর জন্য
-        console.log("App Version 3.8.6 Loaded");
+        console.log("App Version 3.8.7 Loaded");
 
         function toggleDarkMode() {
             const html = document.documentElement;
@@ -1894,8 +1894,13 @@
         // manifest is kept, so installing from the browser still works.
 
         // Service workers require localhost or HTTPS; file:// mode is not supported.
+        // v3.8.7: register immediately (not on window load) so the service
+        // worker installs and caches the app shell as early as possible on
+        // the first online open — on iPhone the home-screen app has its own
+        // storage, and a slow first load could otherwise leave the shell
+        // uncached, so the next offline open failed.
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-            window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err)));
+            navigator.serviceWorker.register('./sw.js').catch(err => console.warn('Service worker unavailable:', err));
         }
     </script>
 </body>
