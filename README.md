@@ -3,6 +3,7 @@
 A modern, fast, and secure personal ledger web application designed to track day-to-day transactions, manage personal khata accounts, and securely sync your financial data in real-time. Developed with a sleek UI using **Tailwind CSS** and powered by **Firebase**.
 
 🌐 **Live Demo:** [https://cybrfix.github.io/smart-ledger/](https://cybrfix.github.io/smart-ledger/)  
+📱 **Download Android App (APK):** [SmartLedger.apk](https://github.com/Cybrfix/smart-ledger/releases/latest/download/SmartLedger.apk) — latest version, direct download (sideload; allow "Install unknown apps" once)  
 📌 **Project by Cybrfix**
 
 ---
