@@ -85,13 +85,17 @@ jobs:
           path: android/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Rename APK for release download (app-debug.apk -> SmartLedger.apk)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: cp android/android/app/build/outputs/apk/debug/app-debug.apk SmartLedger.apk
+
       - name: Attach APK to GitHub Release (tag pushes only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: android/android/app/build/outputs/apk/debug/app-debug.apk
+          files: SmartLedger.apk
           name: Smart Ledger Android ${{ github.ref_name }} (debug APK)
           body: |
-            Debug APK for Smart Ledger Android ${{ github.ref_name }}.
+            Debug APK for Smart Ledger Android ${{ github.ref_name }} — download SmartLedger.apk below.
             Sideload only — install the APK on your phone and allow "Install unknown apps" once when asked.
             This is NOT a Play Store build. First run works fully offline; tap Gmail login when you want cloud sync (Merge).
