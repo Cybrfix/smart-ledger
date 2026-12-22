@@ -488,7 +488,7 @@
     <!-- Scripting -->
     <script>
         // ক্যাশ সমস্যা এড়ানোর জন্য
-        console.log("App Version 3.8.8 Loaded");
+        console.log("App Version 3.8.9 Loaded");
 
         function toggleDarkMode() {
             const html = document.documentElement;
@@ -1702,7 +1702,7 @@
                 }).join('');
                 const title = bn ? 'হিসাবের বিবরণী' : 'Account Statement';
                 const fileName = 'statement-' + safeFileName(person.name) + '.pdf';
-                // v3.8.8: the sheet is rendered inside the app page, so the app's
+                // v3.8.9: the sheet is rendered inside the app page, so the app's
                 // dark-mode table rules (.dark table th/td) used to bleed into it —
                 // near-white cell text on the white sheet, unreadable in the PDF.
                 // The !important th/td rules below keep the statement light always.
